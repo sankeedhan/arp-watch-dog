@@ -1,5 +1,3 @@
-#include <stdio.h>
-
 #ifndef ANSI_COLORS_H
 #define ANSI_COLORS_H
 
@@ -20,6 +18,8 @@
 #define ANSI_COLOR_RESET      "\x1b[0m"
 
 #endif /* ANSI_COLORS_H */
+
+#include <stdio.h>
 
 
 #define PRINT_R(X) printf("%s%s%s\n", ANSI_COLOR_RED, X, ANSI_COLOR_RESET)

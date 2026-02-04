@@ -1,0 +1,5 @@
+.vscode
+bin
+build
+a.out
+test.c

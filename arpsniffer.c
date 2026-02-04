@@ -9,7 +9,7 @@
 #include <netinet/if_ether.h>
 #include <string.h>
 #include <unistd.h>
-#include "color.h"
+#include "include/color.h"
 
 #define ARP_REQUEST 1
 #define ARP_RESPONSE 2
@@ -59,6 +59,7 @@ void alert_spoof(char *ip, char *mac)
     }
 }
 
+// Done :>
 void welcome_alert()
 {
     int notify_rcode = system(
@@ -76,6 +77,7 @@ void welcome_alert()
     }
 }
 
+// Done :>
 void print_available_interfaces(void)
 {
     char errbuf[PCAP_ERRBUF_SIZE];
@@ -94,6 +96,7 @@ void print_available_interfaces(void)
     }
 }
 
+// Done :>
 void print_help(char *prog)
 {
     printf("Usage: %s -i <interface> [You can look for the available interfaces using -l or --lookup]\n", prog);
@@ -105,6 +108,7 @@ void print_help(char *prog)
     exit(1);
 }
 
+// Done :>
 void print_version(void)
 {
     PRINT_C(" █████╗ ██████╗ ██████╗   ███████╗███╗   ██╗██╗███████╗███████╗███████╗██████╗ ");
@@ -117,6 +121,7 @@ void print_version(void)
     PRINT_B("This tool will sniff for ARP packets in the interface and can possibly detect\nif there is an ongoing ARP spoofing attack. This tool is still in a beta stage:)");
 }
 
+// Done :>
 void print_mac_addr(uint8_t mac[6])
 {
     for (int i = 0; i < 6; i++)
@@ -126,6 +131,7 @@ void print_mac_addr(uint8_t mac[6])
     printf("\n");
 }
 
+// Done :>
 void print_ip_addr(uint8_t ip[4])
 {
     for (int i = 0; i < 4; i++)
