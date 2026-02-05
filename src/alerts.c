@@ -47,11 +47,11 @@ void alert_send(detection_result *detection)
     }
 
     // Log file
-    if (global_config.log_file)
-    {
-        FILE *fp = fopen(global_config.log_path, "a");
-        // Write to file...
-    }
+    // if (global_config.log_file)
+    // {
+    //     FILE *fp = fopen(global_config.log_path, "a");
+    //     // Write to file...
+    // }
 }
 void alert_welcome(void)
 {
@@ -68,6 +68,7 @@ void alert_welcome(void)
         perror("system");
         return;
     }
+    syslog(LOG_INFO, "ARP spoofing detecter is start...");
 }
 
 void alert_cleanup(void){
