@@ -2,6 +2,7 @@
 #define ALERTS_H
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "detector.h"  // ← Needs detection_result type
 
 // Alert configuration
