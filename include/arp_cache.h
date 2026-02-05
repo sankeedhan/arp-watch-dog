@@ -31,5 +31,6 @@ arp_entry* arp_cache_lookup_by_mac(arp_cache *cache, uint8_t mac[6]);
 bool arp_cache_update(arp_cache *cache, uint8_t ip[4], uint8_t mac[6]);
 void arp_cache_cleanup(arp_cache *cache);
 int arp_cache_count_ips_for_mac(arp_cache *cache, uint8_t mac[6]);
+void arp_cache_print(arp_cache *cache);
 
 #endif // ARP_CACHE_H
