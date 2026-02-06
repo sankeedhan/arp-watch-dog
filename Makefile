@@ -10,7 +10,7 @@ BUILD_DIR = build
 BIN_DIR = bin
 
 # Target executable
-TARGET = $(BIN_DIR)/arpsniffer
+TARGET = $(BIN_DIR)/arpwatchdog
 
 # Source files
 SRCS = $(wildcard $(SRC_DIR)/*.c)
@@ -46,7 +46,7 @@ install: $(TARGET)
 
 # Uninstall
 uninstall:
-	rm -f /usr/local/bin/arpsniffer
+	rm -f /usr/local/bin/arpwatchdog
 
 # Run the program
 run: $(TARGET)
