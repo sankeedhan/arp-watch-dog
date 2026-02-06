@@ -8,7 +8,8 @@
 // Detection thresholds
 #define ARP_FLOOD_THRESHOLD 10
 #define ARP_FLOOD_WINDOW_SEC 10
-#define MAC_MULTI_IP_THRESHOLD 3
+#define MAC_MULTI_IP_THRESHOLD 1
+#define ARP_FLOOD_TIMEOUT 120
 
 // Detection result types
 typedef enum {
@@ -34,7 +35,7 @@ detection_result detector_check_arp_packet(
     uint8_t sender_mac[6],
     uint16_t opcode
 );
-
 bool detector_is_flood(uint8_t mac[6], time_t current_time);
-
+// void arp_flood_init(void);
+void arp_flood_cleanup(void);
 #endif // DETECTOR_H
