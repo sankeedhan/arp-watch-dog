@@ -18,6 +18,26 @@ void alert_init(alert_config *config)
 
 void alert_send(detection_result *detection)
 {
+    // Create string representations
+    char ip_str[16];
+    char mac_str[18];
+
+    // Format IP address
+    snprintf(ip_str, sizeof(ip_str), "%d.%d.%d.%d",
+             detection->suspicious_ip[0],
+             detection->suspicious_ip[1],
+             detection->suspicious_ip[2],
+             detection->suspicious_ip[3]);
+
+    // Format MAC address
+    snprintf(mac_str, sizeof(mac_str), "%02x:%02x:%02x:%02x:%02x:%02x",
+             detection->suspicious_mac[0],
+             detection->suspicious_mac[1],
+             detection->suspicious_mac[2],
+             detection->suspicious_mac[3],
+             detection->suspicious_mac[4],
+             detection->suspicious_mac[5]);
+
     // Desktop notification
     if (global_config.desktop_notify)
     {
@@ -26,18 +46,15 @@ void alert_send(detection_result *detection)
                  "sudo -u $(logname) "
                  "DISPLAY=:0 "
                  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u $(logname))/bus "
-                 "notify-send -i %s "
-                 "\"ARP Spoofing Detected.\" "
-                 "\"Too many ARP Responses from IP: %s and MAC: %s. "
-                 "The MAC might be spoofed. Secure system immediately.\" "
+                 "notify-send -i info "
+                 "\"ARP Spoofing Detected\" "
+                 "\"%s from IP: %s and MAC: %s\" "
                  "-a \"Arpsniffer\" -t 5000",
-                 detection->message_type, detection->suspicious_ip, detection->suspicious_mac);
+                 detection->description,
+                 ip_str,
+                 mac_str);
 
-        int notify_rcode = system(command);
-        if (notify_rcode == -1)
-        {
-            syslog(LOG_WARNING, "Can't notify use notify-send. :(");
-        }
+        system(command);
     }
 
     // Syslog
@@ -71,6 +88,7 @@ void alert_welcome(void)
     syslog(LOG_INFO, "ARP spoofing detecter is start...");
 }
 
-void alert_cleanup(void){
+void alert_cleanup(void)
+{
     printf("alert_cleanup");
 }
