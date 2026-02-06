@@ -7,17 +7,23 @@
 #include <net/ethernet.h>
 #include <netinet/if_ether.h>
 #include <stdbool.h>
+#include <time.h>
+#include <sys/ioctl.h>
+#include <net/if.h>
+#include <sys/socket.h>
 
 // Your project headers - order matters!
-#include "arp_cache.h"   // ← All project headers
+#include "arp_cache.h" // ← All project headers
 #include "detector.h"
-#include "alerts.c"
+#include "alerts.h"
 #include "common.h"
 #include "color.h"
+#include "interfaces.h"
 
 // ARP header definition (could also go in detector.h)
 #define ARP_REQUEST 1
 #define ARP_RESPONSE 2
+#define ETHERNET_HEADER_LEN 14
 
 typedef struct _arp_hdr arp_hdr;
 struct _arp_hdr
@@ -33,6 +39,12 @@ struct _arp_hdr
     uint8_t target_ip[4];
 };
 
+typedef struct
+{
+    uint16_t counter;
+    uint8_t device_mac_addr[6];
+} device_stats_t;
+
 // Global state
 static arp_cache g_cache;
 static pcap_t *g_handle = NULL;
@@ -40,25 +52,9 @@ static pcap_t *g_handle = NULL;
 void signal_handler(int signo);
 void print_help(char *prog);
 void print_version(void);
-void print_available_interfaces(void);
-
-void print_available_interfaces(void)
-{
-    char errbuf[PCAP_ERRBUF_SIZE];
-    pcap_if_t *interfaces, *temp;
-    int i = 0;
-    if (pcap_findalldevs(&interfaces, errbuf) == -1)
-    {
-        printf("Can't Find the devices.\n");
-        exit(1);
-    }
-    printf("The available interfaces are:\n");
-    for (temp = interfaces; temp; temp = temp->next, i++)
-    {
-        printf("#%02d %s\n", i, temp->name);
-        // interfaces_[i] = temp->name;
-    }
-}
+int get_mac(const char *ifname, uint8_t mac[6]);
+void sniffing_packet(u_char *device, const struct pcap_pkthdr *header, const u_char *data);
+int sniff_arp(char *device_name);
 
 // Signal handler for cleanup
 void signal_handler(int signo)
@@ -68,7 +64,8 @@ void signal_handler(int signo)
     {
         pcap_close(g_handle);
     }
-    // alert_cleanup();
+    arp_cache_cleanup(&g_cache);
+    printf("%d\n", signo);
     exit(0);
 }
 
@@ -94,14 +91,139 @@ void print_version(void)
     PRINT_B("This tool will sniff for ARP packets in the interface and can possibly detect\nif there is an ongoing ARP spoofing attack. This tool is still in a beta stage:)");
 }
 
+int get_mac(const char *ifname, uint8_t mac[6])
+{
+    int fd;
+    struct ifreq ifr;
+
+    // Create a socket for ioctl calls
+    fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0)
+    {
+        perror("socket");
+        return -1;
+    }
+
+    memset(&ifr, 0, sizeof(struct ifreq));
+    strncpy(ifr.ifr_name, ifname, IFNAMSIZ - 1);
+
+    // Perform ioctl to get hardware address
+    if (ioctl(fd, SIOCGIFHWADDR, &ifr) < 0)
+    {
+        perror("ioctl");
+        close(fd);
+        return -1;
+    }
+
+    close(fd);
+
+    // Copy MAC address (Ethernet = 6 bytes)
+    memcpy(mac, ifr.ifr_hwaddr.sa_data, 6);
+    return 0;
+}
+
+void sniffing_packet(u_char *device, const struct pcap_pkthdr *header, const u_char *data)
+{
+    device_stats_t *device_data = (device_stats_t *)device;
+    device_data->counter++;
+    arp_hdr *arp_header = (arp_hdr *)(data + ETHERNET_HEADER_LEN);
+    if ((ntohs(arp_header->opcode) == ARP_RESPONSE)) // & (compare_mac(device_data->device_mac_addr, arp_header->sender_mac) != 0)
+    {
+        detection_result result = detector_check_arp_packet(&g_cache, arp_header->sender_ip, arp_header->sender_mac, arp_header->opcode);
+        if (detector_is_flood(arp_header->sender_mac, time(NULL)) == true)
+        {
+            result.type = DETECT_ARP_FLOOD;
+            memcpy(result.suspicious_ip, arp_header->sender_ip, sizeof(result.suspicious_ip));
+            memcpy(result.suspicious_mac, arp_header->sender_mac, sizeof(result.suspicious_mac));
+            strncpy(result.description, "Warning! ARP Flooding...", sizeof(result.description));
+            strncpy(result.message_type, "info", sizeof(result.message_type));
+        }
+        if (result.type != DETECT_NONE)
+        {
+            alert_send(&result);
+        }
+        arp_cache_update(&g_cache, arp_header->sender_ip, arp_header->sender_mac);
+        arp_cache_print(&g_cache);
+    }
+
+    //     **For each ARP packet:**
+    // 1. Update the ARP cache
+    // 2. Check for spoofing
+    // 3. Send alerts if needed
+
+    // **Flow idea:**
+    // ```
+    // If (ARP Response):  // Only care about responses
+    //     result = detector_check_arp_packet(cache, sender_ip, sender_mac, opcode)
+
+    //
+}
+
+int sniff_arp(char *device_name)
+{
+    pcap_t *pack_desc;
+    char errbuf[PCAP_ERRBUF_SIZE];
+    char filter_exp[] = "arp";
+    bpf_u_int32 net, mask;
+    struct bpf_program fp;
+    uint8_t device_mac[6];
+    device_stats_t device_data;
+
+    if (get_mac((const char *)device_name, device_mac) == -1)
+    {
+        fprintf(stderr, "Couldn't get mac address of the device:(\n");
+        exit(-1);
+    }
+    device_data.counter = 0;
+    memcpy(device_data.device_mac_addr, device_mac, 6);
+
+    // Get network and mask
+    if (pcap_lookupnet(device_name, &net, &mask, errbuf) == -1)
+    {
+        fprintf(stderr, "Couldn't get netmask for device %s: %s\n", device_name, errbuf);
+        exit(-1);
+    }
+
+    // Open device for live capture
+    pack_desc = pcap_open_live(device_name, BUFSIZ, 1, 1, errbuf);
+    if (pack_desc == NULL)
+    {
+        fprintf(stderr, "Couldn't open device %s: %s\n", device_name, errbuf);
+        // TODO
+        //  config->desktop_notify = false;
+        //  alert_send()
+        interfaces_lookup();
+        exit(-1);
+    }
+
+    // Compile and set the filter for ARP packet
+    if (pcap_compile(pack_desc, &fp, filter_exp, 0, net) == -1)
+    {
+        fprintf(stderr, "Couldn't parse filter %s: %s\n", filter_exp, pcap_geterr(pack_desc));
+        exit(-1);
+    }
+    if (pcap_setfilter(pack_desc, &fp) == -1)
+    {
+        fprintf(stderr, "Couldn't install filter %s: %s\n", filter_exp, pcap_geterr(pack_desc));
+        exit(-1);
+    }
+
+    printf("Listening on %s...\n", device_name);
+
+    if (pcap_loop(pack_desc, -1, sniffing_packet, (u_char *)&device_data) == -1)
+    {
+        fprintf(stderr, "Couldn't loop %s\n", pcap_geterr(pack_desc));
+        exit(-1);
+    }
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
-    alert_config config = {
-        .desktop_notify = true,
-        .syslog = true,
-        .log_file = false,
-        .log_path = ""};
-    // alert_init(&config);
+    // Setup signal handlers
+    signal(SIGINT, signal_handler);
+    signal(SIGTERM, signal_handler);
+    signal(SIGSEGV, signal_handler);
 
     if (access("/usr/bin/notify-send", F_OK) == -1)
     {
@@ -109,11 +231,13 @@ int main(int argc, char *argv[])
         printf("Please run: sudo apt install libnotify-bin\n");
         exit(-1);
     }
-    // Setup signal handlers
-    signal(SIGINT, signal_handler);
-    signal(SIGTERM, signal_handler);
-    signal(SIGSEGV, signal_handler);
-    // alert_welcome();
+    alert_config config = {
+        .desktop_notify = true,
+        .syslog = true,
+        .log_file = false,
+        .log_path = ""};
+    alert_init(&config);
+    alert_welcome();
 
     if ((argc < 2) || (strncmp(argv[1], "-h", strlen("-h") + 1) == 0) || (strncmp(argv[1], "--help", strlen("--help") + 1) == 0))
     {
@@ -128,18 +252,20 @@ int main(int argc, char *argv[])
     }
     else if ((strncmp(argv[1], "-l", strlen("-l") + 1) == 0) || (strncmp(argv[1], "--lookup", strlen("--lookup") + 1) == 0))
     {
-        print_available_interfaces();
+        interfaces_lookup();
         exit(1);
     }
     else if ((strncmp(argv[1], "-i", strlen("-i") + 1) == 0) || (strncmp(argv[1], "--interface", strlen("--interface") + 1) == 0))
     {
         if (argc != 3)
         {
-            print_available_interfaces();
+            interfaces_lookup();
             printf("Usage: %s -i <interface> [You can look for the available interfaces using -l or --lookup]\n", argv[0]);
             exit(1);
         }
-        // sniff_arp((char *)argv[2]);
+        // Initialize subsystems
+        arp_cache_init(&g_cache);
+        sniff_arp((char *)argv[2]);
     }
     else
     {
@@ -147,9 +273,6 @@ int main(int argc, char *argv[])
         print_help((char *)argv[0]);
         exit(1);
     }
-
-    // Initialize subsystems
-    // arp_cache_init(&g_cache);
 
     // ... rest of main logic
     return 0;
