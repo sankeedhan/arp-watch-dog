@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 [![Platform](https://img.shields.io/badge/Platform-Linux-lightgrey?logo=linux)](https://www.linux.org/)
 [![C](https://img.shields.io/badge/-blue?logo=c)](https://www.c-language.org/)
-[![GCC](https://custom-icon-badges.demolab.com/badge/gcc-v15.2.0-green.svg?logo=gcc&logoColor=white)](https://gcc.gnu.org/)
+[![GCC](https://custom-icon-badges.demolab.com/badge/gcc-v15.2.0-blue.svg?logo=gcc&logoColor=white)](https://gcc.gnu.org/)
 [![GitHub](https://img.shields.io/badge/Github-sankeedhan-white?logo=github)](https://github.com/sankeedhan/)
 
 
