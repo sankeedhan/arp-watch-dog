@@ -1,0 +1,136 @@
+[Unit]
+# ARP WATCH-DOG - ARP Spoofing Detection Tool (Type=simple — modern systemd pattern)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# INSTALL
+#   sudo cp arpwatchdog /etc/systemd/system/arpwatchdog
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now arpwatchdog
+#
+# LOGS
+#   journalctl -u arpwatchdog -f          (follow live logs)
+#   journalctl -u arpwatchdog --since today
+#   journalctl -u arpwatchdog -n 100      (last 100 lines)
+#
+# MANAGE
+#   sudo systemctl stop arpwatchdog
+#   sudo systemctl start arpwatchdog
+#   sudo systemctl restart arpwatchdog
+#   sudo systemctl status arpwatchdog
+#   sudo systemctl disable arpwatchdog    (remove from autostart)
+#
+# DEBUG
+#   sudo systemctl status arpwatchdog -l  (full output, no truncation)
+#   sudo journalctl -u arpwatchdog -p err (only errors)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# WHY Type=simple?
+#   systemd manages the process lifecycle directly.
+#   arpwatchdog runs in the foreground (no daemonize flag needed).
+#   All stdout/stderr captured automatically by journald.
+#   Restart=on-failure handles unexpected crashes automatically.
+#   No PID file needed — systemd tracks by its own PID.
+#
+# WHY run as root?
+#   libpcap requires CAP_NET_RAW to open network interfaces in
+#   promiscuous mode. Running as root is the simplest approach.
+#   For production hardening, consider using AmbientCapabilities
+#   with a dedicated non-root user (see commented section below).
+# ─────────────────────────────────────────────────────────────────────────────
+
+Description=ARP WATCH-DOG - Real-time ARP Spoofing Detection
+Documentation=https://github.com/sankeedhan/arp-watch-dog or https://git.selfmade.ninja/sankeedhan/arp-watch-dog
+After=network.target
+# After=network-online.target   # uncomment if you need full network stack ready
+Wants=network.target
+
+[Service]
+Type=simple
+
+# ── Process Identity ──────────────────────────────────────────────────────────
+# ARP sniffing requires raw socket access (CAP_NET_RAW).
+# Running as root is required for libpcap promiscuous mode.
+User=root
+Group=root
+
+# ── IMPORTANT: Set your network interface here ───────────────────────────────
+# Change default to your actual interface (wlan0, enp0s3, wlp2s0, etc.)
+# Find your interface: arpwatchdog -l
+# Find your interface: sudo arpwatchdog -i your-interface
+# ─────────────────────────────────────────────────────────────────────────────
+WorkingDirectory=/usr/local/bin
+ExecStart=/usr/local/bin/arpwatchdog
+
+# ── Graceful Shutdown ─────────────────────────────────────────────────────────
+# Sends SIGTERM first, waits TimeoutStopSec, then SIGKILL
+ExecStop=/bin/kill -TERM $MAINPID
+KillMode=mixed
+TimeoutStopSec=10s
+
+# ── Restart Policy ────────────────────────────────────────────────────────────
+# Restart on crash/unexpected exit (not on clean stop or explicit disable)
+Restart=on-failure
+RestartSec=5s
+
+# Max restart attempts within 2 minutes before giving up
+StartLimitInterval=120s
+StartLimitBurst=5
+
+# ── Resource Limits ───────────────────────────────────────────────────────────
+# Open file descriptors limit (for pcap handles + sockets)
+LimitNOFILE=65535
+
+# ── Environment Variables ─────────────────────────────────────────────────────
+# Uncomment and adjust as needed when config file support is added
+# Environment="ARP_INTERFACE=eth0"
+# Environment="ARP_FLOOD_THRESHOLD=10"
+# Environment="ARP_LOG_FILE=/var/log/arpwatchdog/arpwatchdog.log"
+# EnvironmentFile=/etc/arpwatchdog/arpwatchdog.conf
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+# Capture stdout/stderr → journald (explicit for clarity)
+# View logs: journalctl -u arpwatchdog -f
+StandardOutput=journal
+StandardError=journal
+
+# Tag all log entries (useful when grep-ing journald)
+SyslogIdentifier=arpwatchdog
+
+# ── Security Hardening ────────────────────────────────────────────────────────
+# Prevent privilege escalation via setuid/setgid binaries
+NoNewPrivileges=true
+
+# Give the process its own private /tmp (isolated from system /tmp)
+PrivateTmp=true
+
+# Mount /usr, /boot, /etc as read-only
+ProtectSystem=full
+
+# Prevent access to /home, /root, /run/user
+ProtectHome=true
+
+# Prevent writing to kernel variables (/proc/sys, /sys)
+ProtectKernelTunables=true
+
+# Prevent loading kernel modules
+ProtectKernelModules=true
+
+# Prevent access to kernel logs
+ProtectKernelLogs=true
+
+# Isolate control groups from the rest of the system
+ProtectControlGroups=true
+
+# ── Alternative: Non-root with Capabilities ───────────────────────────────────
+# Uncomment this block and comment out User=root above for hardened setup.
+# First create a dedicated user:
+#   sudo useradd -r -s /bin/false arpwatchdog
+#
+# User=arpwatchdog
+# Group=arpwatchdog
+# AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+# CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+# ─────────────────────────────────────────────────────────────────────────────
+
+[Install]
+WantedBy=multi-user.target

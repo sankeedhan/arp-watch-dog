@@ -11,6 +11,7 @@
 #include <sys/ioctl.h>
 #include <net/if.h>
 #include <sys/socket.h>
+#include <stddef.h>
 
 // Your project headers - order matters!
 #include "arp_cache.h" // ← All project headers
@@ -77,6 +78,7 @@ void print_help(char *prog)
     printf("-v, --version\tshow program's version number and exit\n");
     printf("-l, --lookup\tshow the available interfaces\n");
     printf("-i, --interface\tprovide the interface to sniff on\n");
+    printf("-a, --auto\tAuto-detect if -i not provided to sniff on\n");
 }
 
 void print_version(void)
@@ -143,7 +145,7 @@ void sniffing_packet(u_char *device, const struct pcap_pkthdr *header, const u_c
             alert_send(&result);
         }
         arp_cache_update(&g_cache, arp_header->sender_ip, arp_header->sender_mac);
-        arp_cache_print(&g_cache);
+        // arp_cache_print(&g_cache);
     }
 
     //     **For each ARP packet:**
@@ -192,6 +194,7 @@ int sniff_arp(char *device_name)
         // TODO
         //  config->desktop_notify = false;
         //  alert_send()
+        PRINT_R("***Network Interfaces***");
         interfaces_lookup();
         exit(-1);
     }
@@ -208,7 +211,7 @@ int sniff_arp(char *device_name)
         exit(-1);
     }
 
-    printf("Listening on %s...\n", device_name);
+    // printf("Listening on %s...\n", device_name);
 
     if (pcap_loop(pack_desc, -1, sniffing_packet, (u_char *)&device_data) == -1)
     {
@@ -225,21 +228,60 @@ int main(int argc, char *argv[])
     signal(SIGTERM, signal_handler);
     signal(SIGSEGV, signal_handler);
 
-    if (access("/usr/bin/notify-send", F_OK) == -1)
-    {
-        printf("Missing Dependencies: libnotify -bin\n");
-        printf("Please run: sudo apt install libnotify-bin\n");
-        exit(-1);
-    }
-    alert_config config = {
-        .desktop_notify = true,
-        .syslog = true,
-        .log_file = false,
-        .log_path = ""};
-    alert_init(&config);
-    alert_welcome();
+    // if (access("/usr/bin/notify-send", F_OK) == -1)
+    // {
+    //     printf("Missing Dependencies: libnotify -bin\n");
+    //     printf("Please run: sudo apt install libnotify-bin\n");
+    //     exit(-1);
+    // }
+    // alert_config config = {
+    //     .desktop_notify = true,
+    //     .syslog = true,
+    //     .log_file = false,
+    //     .log_path = ""};
+    // alert_init(&config);
+    // alert_welcome();
+    if(argc == 1){
+        RouteEntry routes[MAX_IFACES];
+        int n = get_default_routes(routes, MAX_IFACES);
+        printf("[*] Auto-detecting network interface...\n");
+        if (n <= 0) {
+            PRINT_R("[*] No default route found.\n");
+            exit(-1);
+        }
 
-    if ((argc < 2) || (strncmp(argv[1], "-h", strlen("-h") + 1) == 0) || (strncmp(argv[1], "--help", strlen("--help") + 1) == 0))
+        if (n == 1) {
+            printf("[*] Found default route on: %s\n", routes[0].name);
+        } else {
+            printf("[*] Multiple active interfaces found:\n");
+            for (int i = 0; i < n; i++) {
+                struct in_addr addr;
+                addr.s_addr = routes[i].gateway;
+                printf("    #%d  %-6s (has default route, metric=%d)\n",
+                    i, routes[i].name, routes[i].metric);
+            }
+        }
+
+        // Select lowest metric
+        int best = 0;
+        for (int i = 1; i < n; i++) {
+            if (routes[i].metric < routes[best].metric)
+                best = i;
+        }
+
+        struct in_addr gwaddr;
+        gwaddr.s_addr = routes[best].gateway;
+        if(n > 1){
+            printf("[*] Selected: %s (lowest metric)\n", routes[best].name);
+            printf("[*] Override with: sudo arpsniffer -i your-interface\n");
+        }
+        printf("[*] Starting ARP monitoring on %s...\n",routes[best].name);
+        printf("[*] Gateway IP: %s\n", inet_ntoa(gwaddr));
+        arp_cache_init(&g_cache);
+        sniff_arp((char *)routes[best].name);
+        
+    }
+    else if ((strncmp(argv[1], "-h", strlen("-h") + 1) == 0) || (strncmp(argv[1], "--help", strlen("--help") + 1) == 0))
     {
         print_version();
         print_help((char *)argv[0]);
@@ -252,6 +294,7 @@ int main(int argc, char *argv[])
     }
     else if ((strncmp(argv[1], "-l", strlen("-l") + 1) == 0) || (strncmp(argv[1], "--lookup", strlen("--lookup") + 1) == 0))
     {
+        PRINT_R("***Network Interfaces***");
         interfaces_lookup();
         exit(1);
     }
@@ -259,6 +302,7 @@ int main(int argc, char *argv[])
     {
         if (argc != 3)
         {
+            PRINT_R("***Network Interfaces***");
             interfaces_lookup();
             printf("Usage: %s -i <interface> [You can look for the available interfaces using -l or --lookup]\n", argv[0]);
             exit(1);
@@ -269,9 +313,7 @@ int main(int argc, char *argv[])
     }
     else
     {
-        print_version();
         print_help((char *)argv[0]);
-        exit(1);
     }
 
     // ... rest of main logic

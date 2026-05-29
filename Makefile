@@ -3,6 +3,9 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Iinclude -g
 LDFLAGS = -lpcap
 
+# Find OS
+OS_ID := $(shell . /etc/os-release && echo $$ID)
+
 # Directories
 SRC_DIR = src
 INC_DIR = include
@@ -33,7 +36,7 @@ $(TARGET): $(OBJS)
 	@echo "Build complete: $(TARGET)"
 
 # Compile source files to object files
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS)
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS) | check_pcap
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Clean build artifacts
@@ -52,4 +55,18 @@ uninstall:
 run: $(TARGET)
 	sudo $(TARGET) -i eth0
 
-.PHONY: all clean install uninstall run directories
+# Check for pcap.h
+check_pcap:
+	@if ! pkg-config --exists libpcap; then \
+		echo "Error: libpcap headers not found."; \
+		if [ "$(OS_ID)" = "ubuntu" ] || [ "$(OS_ID)" = "debian" ]; then \
+			echo "Install with: sudo apt install libpcap-dev -y"; \
+		elif [ "$(OS_ID)" = "fedora" ] || [ "$(OS_ID)" = "rhel" ]; then \
+			echo "Install with: sudo dnf install libpcap-devel"; \
+		else \
+			echo "Please install the libpcap development package for your distribution."; \
+		fi; \
+		exit 1; \
+	fi
+
+.PHONY: all clean install uninstall run directories check_pcap
