@@ -11,6 +11,7 @@
 
 A lightweight network security tool designed to detect and alert on ARP spoofing attacks in real-time. This tool monitors ARP traffic on your network interface and identifies suspicious patterns that may indicate Man-in-the-Middle (MitM) attacks.
 
+
 ## 🎯 Features
 
 - **Real-time ARP Monitoring**: Captures and analyzes ARP packets in real-time.
