@@ -228,58 +228,69 @@ int main(int argc, char *argv[])
     signal(SIGTERM, signal_handler);
     signal(SIGSEGV, signal_handler);
 
-    // if (access("/usr/bin/notify-send", F_OK) == -1)
-    // {
-    //     printf("Missing Dependencies: libnotify -bin\n");
-    //     printf("Please run: sudo apt install libnotify-bin\n");
-    //     exit(-1);
-    // }
-    // alert_config config = {
-    //     .desktop_notify = true,
-    //     .syslog = true,
-    //     .log_file = false,
-    //     .log_path = ""};
-    // alert_init(&config);
-    // alert_welcome();
-    if(argc == 1){
+    if (access("/usr/bin/notify-send", F_OK) == -1)
+    {
+        printf("Missing Dependencies: libnotify -bin\n");
+        printf("Please run: sudo apt install libnotify-bin\n");
+        exit(-1);
+    }
+
+    alert_config config = {
+        .desktop_notify = false,
+        .syslog = true,
+        .log_file = false,
+        .log_path = "/var/log/arpwatchdog/arpwatchdog.log"};
+    alert_init(&config);
+
+    alert_welcome();
+
+    if (argc == 1)
+    {
         RouteEntry routes[MAX_IFACES];
         int n = get_default_routes(routes, MAX_IFACES);
-        printf("[*] Auto-detecting network interface...\n");
-        if (n <= 0) {
+        printf("dsfsdf");
+        alert("[*] Auto-detecting network interface...");
+        if (n <= 0)
+        {
             PRINT_R("[*] No default route found.\n");
             exit(-1);
         }
 
-        if (n == 1) {
+        if (n == 1)
+        {
             printf("[*] Found default route on: %s\n", routes[0].name);
-        } else {
+        }
+        else
+        {
             printf("[*] Multiple active interfaces found:\n");
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; i < n; i++)
+            {
                 struct in_addr addr;
                 addr.s_addr = routes[i].gateway;
                 printf("    #%d  %-6s (has default route, metric=%d)\n",
-                    i, routes[i].name, routes[i].metric);
+                       i, routes[i].name, routes[i].metric);
             }
         }
 
         // Select lowest metric
         int best = 0;
-        for (int i = 1; i < n; i++) {
+        for (int i = 1; i < n; i++)
+        {
             if (routes[i].metric < routes[best].metric)
                 best = i;
         }
 
         struct in_addr gwaddr;
         gwaddr.s_addr = routes[best].gateway;
-        if(n > 1){
+        if (n > 1)
+        {
             printf("[*] Selected: %s (lowest metric)\n", routes[best].name);
-            printf("[*] Override with: sudo arpsniffer -i your-interface\n");
+            printf("[*] Override with: sudo arpwatchdog -i your-interface\n");
         }
-        printf("[*] Starting ARP monitoring on %s...\n",routes[best].name);
+        printf("[*] Starting ARP monitoring on %s...\n", routes[best].name);
         printf("[*] Gateway IP: %s\n", inet_ntoa(gwaddr));
         arp_cache_init(&g_cache);
         sniff_arp((char *)routes[best].name);
-        
     }
     else if ((strncmp(argv[1], "-h", strlen("-h") + 1) == 0) || (strncmp(argv[1], "--help", strlen("--help") + 1) == 0))
     {

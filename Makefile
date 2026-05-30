@@ -43,13 +43,23 @@ $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS) | check_pcap
 clean:
 	rm -rf $(BUILD_DIR) $(BIN_DIR)
 
-# Install (requires sudo)
+# Install (requires sudo) it automatically creates with -D flag
 install: $(TARGET)
 	install -m 755 $(TARGET) /usr/local/bin/
+	install -Dm 644 assets/arpwatchdog.png /usr/local/share/icons/hicolor/256x256/apps/arpwatchdog.png
+	install -m 644 arpwatchdog.service /etc/systemd/system/arpwatchdog.service
+	systemctl daemon-reload
+	systemctl enable --now arpwatchdog.service
+	systemctl start arpwatchdog.service
 
 # Uninstall
 uninstall:
 	rm -f /usr/local/bin/arpwatchdog
+	rm -f /usr/share/icons/hicolor/256x256/apps/arpwatchdog.png
+	-gtk-update-icon-cache /usr/share/icons/hicolor
+	systemctl stop --now arpwatchdog.service || true
+	systemctl disable --now arpwatchdog.service || true
+	systemctl daemon-reload
 
 # Run the program
 run: $(TARGET)

@@ -103,13 +103,13 @@ Options:
 **"Permission denied" error:**
 ```bash
 # Run with sudo
-$ sudo ./bin/arpsniffer -i eth0
+$ sudo ./bin/arpwatchdog -i eth0
 ```
 
 **"Couldn't open device" error:**
 ```bash
 # Check interface name
-$ sudo ./bin/arpsniffer -l
+$ sudo ./bin/arpwatchdog -l
 
 # Verify interface is up
 $ sudo ip link set eth0 up

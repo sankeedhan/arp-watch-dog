@@ -18,5 +18,6 @@ void alert_init(alert_config *config);
 void alert_send(detection_result *detection);
 void alert_welcome(void);
 void alert_cleanup(void);
+void alert(const char *msg);
 
 #endif // ALERTS_H

@@ -12,7 +12,7 @@ void alert_init(alert_config *config)
     global_config = *config;
     if (config->syslog)
     {
-        openlog("arpsniffer", LOG_PID, LOG_DAEMON);
+        openlog("arpwatchdog", LOG_PID, LOG_DAEMON);
     }
 }
 
@@ -46,10 +46,10 @@ void alert_send(detection_result *detection)
                  "sudo -u $(logname) "
                  "DISPLAY=:0 "
                  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u $(logname))/bus "
-                 "notify-send -i info "
+                 "notify-send -i arpwatchdog "
                  "\"ARP Spoofing Detected\" "
                  "\"%s from IP: %s and MAC: %s\" "
-                 "-a \"Arpsniffer\" -t 5000",
+                 "-a \"ARPwatchdog\" -t 5000",
                  detection->description,
                  ip_str,
                  mac_str);
@@ -72,20 +72,72 @@ void alert_send(detection_result *detection)
 }
 void alert_welcome(void)
 {
-    int notify_rcode = system(
-        "sudo -u $(logname) "
-        "DISPLAY=:0 "
-        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u $(logname))/bus "
-        "notify-send -i face-cool "
-        "\"You’re welcome! 😊\" "
-        "\"I stopped the ARP Spoofing and Protected you.💪\" "
-        "-a \"Arpsniffer\" -t 5000");
-    if (notify_rcode == -1)
+    if (global_config.desktop_notify)
     {
-        perror("system");
+        int notify_rcode = system(
+            "sudo -u $(logname) "
+            "DISPLAY=:0 "
+            "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u $(logname))/bus "
+            "notify-send -i arpwatchdog "
+            "\"Hello, ARP WATCH-DOG!🐶\" "
+            "\"I stopped the ARP Spoofing and Protected you.💪\" "
+            "-a \"ARPwatchdog\" -t 5000");
+        if (notify_rcode == -1)
+        {
+            perror("system");
+            return;
+        }
+    }
+    // Syslog
+    if (global_config.syslog)
+    {
+        syslog(LOG_INFO, "ARP WATCH-DOG is start...");
+    }
+
+    // Log file
+    // if (global_config.log_file)
+    // {
+    //     FILE *fp = fopen(global_config.log_path, "a");
+    //     // Write to file...
+    // }
+}
+
+void alert(const char *msg)
+{
+    if (msg == NULL)
+    {
+        syslog(LOG_INFO, "NULL string received.");
         return;
     }
-    syslog(LOG_INFO, "ARP spoofing detecter is start...");
+    if (global_config.desktop_notify)
+    {
+        int notify_rcode = system(
+            "sudo -u $(logname) "
+            "DISPLAY=:0 "
+            "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u $(logname))/bus "
+            "notify-send -i arpwatchdog "
+            "\"Hello, ARP WATCH-DOG!🐶\" "
+            "\"DO next time\" "
+            "-a \"ARPwatchdog\" -t 5000");
+        if (notify_rcode == -1)
+        {
+            perror("system");
+            return;
+        }
+    }
+
+    // Syslog
+    if (global_config.syslog)
+    {
+        syslog(LOG_INFO, msg);
+    }
+
+    // Log file
+    // if (global_config.log_file)
+    // {
+    //     FILE *fp = fopen(global_config.log_path, "a");
+    //     // Write to file...
+    // }
 }
 
 void alert_cleanup(void)
