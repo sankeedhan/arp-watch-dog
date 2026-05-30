@@ -96,24 +96,48 @@ Options:
   -i, --interface  Specify the network interface to monitor
 ```
 
-Network Interface Configuration
+## Network Interface Configuration
 
-By default, arpwatchdog monitors the interface specified in the systemd service file.
+By default, **ARP Watch Dog** monitors the network interface specified in the systemd service file.
 
-Edit:
+To change the monitored interface, edit the service file:
 
-    /etc/systemd/system/arpwatchdog.service
+```bash
+$ sudo nano /etc/systemd/system/arpwatchdog.service
+```
 
-and modify:
+Locate the `ExecStart` directive and update the interface name:
 
-    ExecStart=/usr/local/bin/arpwatchdog -i eth0
+```ini
+ExecStart=/usr/local/bin/arpwatchdog -i eth0
+```
 
-Replace 'eth0' with your network interface (e.g. wlan0, enp0s3, ens33).
+Replace `eth0` with the desired network interface (for example: `wlan0`, `enp0s3`, `ens33`, or `wlp2s0`).
 
-After making changes:
+To list available network interfaces on your system:
 
-    sudo systemctl daemon-reload
-    sudo systemctl restart arpwatchdog
+```bash
+$ sudo arpwatchdog -l
+```
+
+After modifying the service file, reload the systemd configuration and restart the service:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart arpwatchdog
+```
+
+Verify that the service is running correctly:
+
+```bash
+sudo systemctl status arpwatchdog
+```
+
+View live logs:
+
+```bash
+sudo journalctl -u arpwatchdog -f
+```
 
 
 ## 🐛 Troubleshooting

@@ -177,7 +177,7 @@ void log_msg(LogLevel level, const char *file, int line, const char *fmt, ...)
     vsnprintf(user_msg, sizeof(user_msg), fmt, args);
     va_end(args);
 
-    // ── Timestamp ────────────────────────────────────────────────────────────
+    //  Timestamp 
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
     struct tm tm_info;

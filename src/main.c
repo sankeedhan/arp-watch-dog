@@ -89,16 +89,27 @@ void print_help(char *prog)
 
 void print_version(void)
 {
-    PRINT_C(" █████╗ ██████╗ ██████╗       ██╗    ██╗ █████╗ ████████╗ ██████╗██╗  ██╗      ██████╗  ██████╗  ██████╗ ");
-    PRINT_C("██╔══██╗██╔══██╗██╔══██╗      ██║    ██║██╔══██╗╚══██╔══╝██╔════╝██║  ██║      ██╔══██╗██╔═══██╗██╔════╝ ");
-    PRINT_C("███████║██████╔╝██████╔╝█████╗██║ █╗ ██║███████║   ██║   ██║     ███████║█████╗██║  ██║██║   ██║██║  ███╗");
-    PRINT_C("██╔══██║██╔══██╗██╔═══╝ ╚════╝██║███╗██║██╔══██║   ██║   ██║     ██╔══██║╚════╝██║  ██║██║   ██║██║   ██║");
-    PRINT_C("██║  ██║██║  ██║██║           ╚███╔███╔╝██║  ██║   ██║   ╚██████╗██║  ██║      ██████╔╝╚██████╔╝╚██████╔╝");
-    PRINT_C("╚═╝  ╚═╝╚═╝  ╚═╝╚═╝            ╚══╝╚══╝ ╚═╝  ╚═╝   ╚═╝    ╚═════╝╚═╝  ╚═╝      ╚═════╝  ╚═════╝  ╚═════╝ ");
-    printf("%*s%sARP Spoof Detector %s\n", 30, "", ANSI_COLOR_RED, ARPWATCHDOG_VERSION);
-    printf("%*s%sThis tool will sniff for ARP packets in the interface and can possibly detect\n", 8, "", ANSI_COLOR_YELLOW);
-    printf("%*s%sif there is an ongoing ARP spoofing attack. This tool is still in a beta stage:)\n", 8, "", ANSI_COLOR_YELLOW);
-    printf("%s\n", ANSI_COLOR_RESET);
+    PRINT_BC(" █████╗ ██████╗ ██████╗       ██╗    ██╗ █████╗ ████████╗ ██████╗██╗  ██╗      ██████╗  ██████╗  ██████╗ ");
+    PRINT_BC("██╔══██╗██╔══██╗██╔══██╗      ██║    ██║██╔══██╗╚══██╔══╝██╔════╝██║  ██║      ██╔══██╗██╔═══██╗██╔════╝ ");
+    PRINT_BC("███████║██████╔╝██████╔╝█████╗██║ █╗ ██║███████║   ██║   ██║     ███████║█████╗██║  ██║██║   ██║██║  ███╗");
+    PRINT_BC("██╔══██║██╔══██╗██╔═══╝ ╚════╝██║███╗██║██╔══██║   ██║   ██║     ██╔══██║╚════╝██║  ██║██║   ██║██║   ██║");
+    PRINT_BC("██║  ██║██║  ██║██║           ╚███╔███╔╝██║  ██║   ██║   ╚██████╗██║  ██║      ██████╔╝╚██████╔╝╚██████╔╝");
+    PRINT_BC("╚═╝  ╚═╝╚═╝  ╚═╝╚═╝            ╚══╝╚══╝ ╚═╝  ╚═╝   ╚═╝    ╚═════╝╚═╝  ╚═╝      ╚═════╝  ╚═════╝  ╚═════╝ ");
+    printf("%*s%sARP Spoof Detector %s%s\n",
+           30, "",
+           ANSI_BRIGHT_MAGENTA,
+           ARPWATCHDOG_VERSION,
+           ANSI_RESET);
+    printf("%*s%sThis tool will sniff for ARP packets in the interface and can possibly detect%s\n",
+           8, "",
+           ANSI_BRIGHT_WHITE,
+           ANSI_RESET);
+
+    printf("%*s%sif there is an ongoing ARP spoofing attack. This tool is still in a beta stage :)%s\n",
+           8, "",
+           ANSI_BRIGHT_WHITE,
+           ANSI_RESET);
+    printf("\n");
 }
 
 int get_mac(const char *ifname, uint8_t mac[6])
@@ -229,7 +240,7 @@ int sniff_arp(char *device_name)
     return 0;
 }
 
-// ── Runtime mode ─────────────────────────────────────────────────────────────
+//  Runtime mode
 typedef enum
 {
     RUN_MODE_CLI,     // running in terminal by human
@@ -238,7 +249,7 @@ typedef enum
 
 static RunMode g_run_mode = RUN_MODE_CLI; // default
 
-// ── Detect mode automatically ─────────────────────────────────────────────────
+//  Detect mode automatically
 RunMode detect_run_mode(void)
 {
     // isatty() returns 1 if stdin is a real terminal (human at keyboard)
@@ -261,6 +272,11 @@ RunMode detect_run_mode(void)
 
 int main(int argc, char *argv[])
 {
+    if (geteuid() != 0)
+    {
+        PRINT_R("You don't have permission.");
+        exit(-1);
+    }
     // Setup signal handlers
     signal(SIGINT, signal_handler);
     signal(SIGTERM, signal_handler);

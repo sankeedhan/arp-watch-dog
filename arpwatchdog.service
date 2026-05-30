@@ -1,7 +1,7 @@
 [Unit]
 # ARP WATCH-DOG - ARP Spoofing Detection Tool (Type=simple — modern systemd pattern)
 #
-# ─────────────────────────────────────────────────────────────────────────────
+# 
 # INSTALL
 #   sudo cp arpwatchdog /etc/systemd/system/arpwatchdog
 #   sudo systemctl daemon-reload
@@ -23,7 +23,7 @@
 #   sudo systemctl status arpwatchdog -l  (full output, no truncation)
 #   sudo journalctl -u arpwatchdog -p err (only errors)
 #
-# ─────────────────────────────────────────────────────────────────────────────
+# 
 # WHY Type=simple?
 #   systemd manages the process lifecycle directly.
 #   arpwatchdog runs in the foreground (no daemonize flag needed).
@@ -36,7 +36,7 @@
 #   promiscuous mode. Running as root is the simplest approach.
 #   For production hardening, consider using AmbientCapabilities
 #   with a dedicated non-root user (see commented section below).
-# ─────────────────────────────────────────────────────────────────────────────
+# 
 
 Description=ARP WATCH-DOG - Real-time ARP Spoofing Detection
 Documentation=https://github.com/sankeedhan/arp-watch-dog or https://git.selfmade.ninja/sankeedhan/arp-watch-dog
@@ -47,27 +47,27 @@ Wants=network.target
 [Service]
 Type=simple
 
-# ── Process Identity ──────────────────────────────────────────────────────────
+#  Process Identity 
 # ARP sniffing requires raw socket access (CAP_NET_RAW).
 # Running as root is required for libpcap promiscuous mode.
 User=root
 Group=root
 
-# ── IMPORTANT: Set your network interface here ───────────────────────────────
+#  IMPORTANT: Set your network interface here 
 # Change default to your actual interface (wlan0, enp0s3, wlp2s0, etc.)
 # Find your interface: arpwatchdog -l
 # Change your default interface: ExecStart=/usr/local/bin/arpwatchdog -i your-interface
-# ─────────────────────────────────────────────────────────────────────────────
+# 
 WorkingDirectory=/usr/local/bin
 ExecStart=/usr/local/bin/arpwatchdog
 
-# ── Graceful Shutdown ─────────────────────────────────────────────────────────
+#  Graceful Shutdown 
 # Sends SIGTERM first, waits TimeoutStopSec, then SIGKILL
 ExecStop=/bin/kill -TERM $MAINPID
 KillMode=mixed
 TimeoutStopSec=10s
 
-# ── Restart Policy ────────────────────────────────────────────────────────────
+#  Restart Policy 
 # Restart on crash/unexpected exit (not on clean stop or explicit disable)
 Restart=on-failure
 RestartSec=5s
@@ -76,18 +76,18 @@ RestartSec=5s
 StartLimitInterval=120s
 StartLimitBurst=5
 
-# ── Resource Limits ───────────────────────────────────────────────────────────
+#  Resource Limits 
 # Open file descriptors limit (for pcap handles + sockets)
 LimitNOFILE=65535
 
-# ── Environment Variables ─────────────────────────────────────────────────────
+#  Environment Variables 
 # Uncomment and adjust as needed when config file support is added
 # Environment="ARP_INTERFACE=eth0"
 # Environment="ARP_FLOOD_THRESHOLD=10"
 # Environment="ARP_LOG_FILE=/var/log/arpwatchdog/arpwatchdog.log"
 # EnvironmentFile=/etc/arpwatchdog/arpwatchdog.conf
 
-# ── Logging ───────────────────────────────────────────────────────────────────
+#  Logging 
 # Capture stdout/stderr → journald (explicit for clarity)
 # View logs: journalctl -u arpwatchdog -f
 StandardOutput=journal
@@ -96,7 +96,7 @@ StandardError=journal
 # Tag all log entries (useful when grep-ing journald)
 SyslogIdentifier=arpwatchdog
 
-# ── Security Hardening ────────────────────────────────────────────────────────
+#  Security Hardening 
 # Prevent privilege escalation via setuid/setgid binaries
 NoNewPrivileges=true
 
@@ -121,7 +121,7 @@ ProtectKernelLogs=true
 # Isolate control groups from the rest of the system
 ProtectControlGroups=true
 
-# ── Alternative: Non-root with Capabilities ───────────────────────────────────
+#  Alternative: Non-root with Capabilities 
 # Uncomment this block and comment out User=root above for hardened setup.
 # First create a dedicated user:
 #   sudo useradd -r -s /bin/false arpwatchdog
@@ -130,7 +130,7 @@ ProtectControlGroups=true
 # Group=arpwatchdog
 # AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
 # CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
-# ─────────────────────────────────────────────────────────────────────────────
+# 
 
 [Install]
 WantedBy=multi-user.target

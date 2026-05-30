@@ -72,18 +72,11 @@ void alert_send(detection_result *detection)
         desktop_notify(msg);
     }
 
-    // Syslog
-    if (global_config.syslog)
-    {
-        syslog(LOG_WARNING, "ARP spoofing: %s", detection->description);
-    }
-
     // Log file
-    // if (global_config.log_file)
-    // {
-    //     FILE *fp = fopen(global_config.log_path, "a");
-    //     // Write to file...
-    // }
+    if (global_config.log_file)
+    {
+        log_warn("[*] ARP spoofing: %s", detection->description);
+    }
 }
 void alert_welcome(void)
 {
@@ -112,6 +105,7 @@ void alert_welcome(void)
     }
 }
 
+// TODO
 void alert_cleanup(void)
 {
     printf("alert_cleanup");
@@ -138,34 +132,3 @@ void desktop_notify(const char *message)
         perror("system");
     }
 }
-
-// void log_message(const char *msg)
-// {
-//     FILE *fp = fopen(global_config.log_path, "a");
-
-//     if (fp == NULL)
-//     {
-//         perror("fopen");
-//         return;
-//     }
-
-//     time_t now = time(NULL);
-
-//     struct tm tm_info;
-
-//     localtime_r(&now, &tm_info);
-
-//     char timestamp[32];
-
-//     strftime(timestamp,
-//              sizeof(timestamp),
-//              "%Y-%m-%d %H:%M:%S",
-//              &tm_info);
-
-//     fprintf(fp,
-//             "[%s] %s\n",
-//             timestamp,
-//             msg);
-
-//     fclose(fp);
-// }

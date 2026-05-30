@@ -19,8 +19,6 @@ void alert_init(alert_config *config);
 void alert_send(detection_result *detection);
 void alert_welcome(void);
 void alert_cleanup(void);
-void alert(const char *fmt, ...);
 void desktop_notify(const char *message);
-void log_message(const char *msg);
 
 #endif // ALERTS_H
