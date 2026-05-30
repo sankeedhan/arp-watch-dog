@@ -96,6 +96,26 @@ Options:
   -i, --interface  Specify the network interface to monitor
 ```
 
+Network Interface Configuration
+
+By default, arpwatchdog monitors the interface specified in the systemd service file.
+
+Edit:
+
+    /etc/systemd/system/arpwatchdog.service
+
+and modify:
+
+    ExecStart=/usr/local/bin/arpwatchdog -i eth0
+
+Replace 'eth0' with your network interface (e.g. wlan0, enp0s3, ens33).
+
+After making changes:
+
+    sudo systemctl daemon-reload
+    sudo systemctl restart arpwatchdog
+
+
 ## 🐛 Troubleshooting
 
 ### Common Issues

@@ -1,3 +1,7 @@
+#ifndef ARPWATCHDOG_VERSION
+#define ARPWATCHDOG_VERSION "unknown"
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +16,7 @@
 #include <net/if.h>
 #include <sys/socket.h>
 #include <stddef.h>
+#include <stdarg.h>
 
 // Your project headers - order matters!
 #include "arp_cache.h" // ← All project headers
@@ -20,6 +25,7 @@
 #include "common.h"
 #include "color.h"
 #include "interfaces.h"
+#include "logs.h"
 
 // ARP header definition (could also go in detector.h)
 #define ARP_REQUEST 1
@@ -89,8 +95,10 @@ void print_version(void)
     PRINT_C("██╔══██║██╔══██╗██╔═══╝ ╚════╝██║███╗██║██╔══██║   ██║   ██║     ██╔══██║╚════╝██║  ██║██║   ██║██║   ██║");
     PRINT_C("██║  ██║██║  ██║██║           ╚███╔███╔╝██║  ██║   ██║   ╚██████╗██║  ██║      ██████╔╝╚██████╔╝╚██████╔╝");
     PRINT_C("╚═╝  ╚═╝╚═╝  ╚═╝╚═╝            ╚══╝╚══╝ ╚═╝  ╚═╝   ╚═╝    ╚═════╝╚═╝  ╚═╝      ╚═════╝  ╚═════╝  ╚═════╝ ");
-    printf("%*s%sARP Spoof Detector v1.0\n", 30, "", ANSI_COLOR_RED);
-    PRINT_B("This tool will sniff for ARP packets in the interface and can possibly detect\nif there is an ongoing ARP spoofing attack. This tool is still in a beta stage:)");
+    printf("%*s%sARP Spoof Detector %s\n", 30, "", ANSI_COLOR_RED, ARPWATCHDOG_VERSION);
+    printf("%*s%sThis tool will sniff for ARP packets in the interface and can possibly detect\n", 8, "", ANSI_COLOR_YELLOW);
+    printf("%*s%sif there is an ongoing ARP spoofing attack. This tool is still in a beta stage:)\n", 8, "", ANSI_COLOR_YELLOW);
+    printf("%s\n", ANSI_COLOR_RESET);
 }
 
 int get_mac(const char *ifname, uint8_t mac[6])
@@ -221,6 +229,36 @@ int sniff_arp(char *device_name)
     return 0;
 }
 
+// ── Runtime mode ─────────────────────────────────────────────────────────────
+typedef enum
+{
+    RUN_MODE_CLI,     // running in terminal by human
+    RUN_MODE_SERVICE, // running as systemd service
+} RunMode;
+
+static RunMode g_run_mode = RUN_MODE_CLI; // default
+
+// ── Detect mode automatically ─────────────────────────────────────────────────
+RunMode detect_run_mode(void)
+{
+    // isatty() returns 1 if stdin is a real terminal (human at keyboard)
+    // systemd connects stdin to /dev/null — NOT a tty
+    // So isatty(STDIN_FILENO) == 0 means we're a service
+    if (!isatty(STDIN_FILENO))
+    {
+        return RUN_MODE_SERVICE;
+    }
+
+    // Also check INVOCATION_ID — systemd sets this env var
+    // for every service it spawns. Terminals never have this.
+    if (getenv("INVOCATION_ID") != NULL)
+    {
+        return RUN_MODE_SERVICE;
+    }
+
+    return RUN_MODE_CLI;
+}
+
 int main(int argc, char *argv[])
 {
     // Setup signal handlers
@@ -228,47 +266,83 @@ int main(int argc, char *argv[])
     signal(SIGTERM, signal_handler);
     signal(SIGSEGV, signal_handler);
 
-    if (access("/usr/bin/notify-send", F_OK) == -1)
+    // Detect mode FIRST before anything else
+    g_run_mode = detect_run_mode();
+
+    // Init logger based on mode
+    if (g_run_mode == RUN_MODE_SERVICE)
     {
-        printf("Missing Dependencies: libnotify -bin\n");
-        printf("Please run: sudo apt install libnotify-bin\n");
-        exit(-1);
+        alert_config config = {
+            .desktop_notify = false,
+            .syslog = true,
+            .log_file = true,
+            .is_cli = false,
+        };
+        alert_init(&config);
+
+        if (config.desktop_notify)
+        {
+            if (access("/usr/bin/notify-send", F_OK) == -1)
+            {
+                printf("Missing Dependencies: libnotify -bin\n");
+                printf("Please run: sudo apt install libnotify-bin\n");
+                exit(-1);
+            }
+        }
+        alert_welcome();
+    }
+    else
+    {
+        alert_config config = {
+            .desktop_notify = false,
+            .syslog = false,
+            .log_file = false,
+            .is_cli = true,
+        };
+        alert_init(&config);
+
+        if (config.desktop_notify)
+        {
+            if (access("/usr/bin/notify-send", F_OK) == -1)
+            {
+                printf("Missing Dependencies: libnotify -bin\n");
+                printf("Please run: sudo apt install libnotify-bin\n");
+                exit(-1);
+            }
+        }
     }
 
-    alert_config config = {
-        .desktop_notify = false,
-        .syslog = true,
-        .log_file = false,
-        .log_path = "/var/log/arpwatchdog/arpwatchdog.log"};
-    alert_init(&config);
-
-    alert_welcome();
-
-    if (argc == 1)
+    if ((argc == 1) || (strncmp(argv[1], "-a", strlen("-a") + 1) == 0) || (strncmp(argv[1], "--auto", strlen("--auto") + 1) == 0))
     {
+        print_version();
         RouteEntry routes[MAX_IFACES];
         int n = get_default_routes(routes, MAX_IFACES);
-        printf("dsfsdf");
-        alert("[*] Auto-detecting network interface...");
+        log_info("[*] Auto-detecting network interface...");
+        // printf("[*] Auto-detecting network interface...\n");
         if (n <= 0)
         {
-            PRINT_R("[*] No default route found.\n");
+            log_info("[*] No default route found.");
+            // printf("[*] No default route found.\n");
             exit(-1);
         }
 
         if (n == 1)
         {
-            printf("[*] Found default route on: %s\n", routes[0].name);
+            log_info("[*] Found default route on: %s", routes[0].name);
+            // printf("[*] Found default route on: %s\n", routes[0].name);
         }
         else
         {
-            printf("[*] Multiple active interfaces found:\n");
+            log_info("[*] Multiple active interfaces found:");
+            // printf("[*] Multiple active interfaces found:\n");
             for (int i = 0; i < n; i++)
             {
                 struct in_addr addr;
                 addr.s_addr = routes[i].gateway;
-                printf("    #%d  %-6s (has default route, metric=%d)\n",
-                       i, routes[i].name, routes[i].metric);
+                log_info("    #%d  %-6s (has default route, metric=%d)",
+                         i, routes[i].name, routes[i].metric);
+                // printf("    #%d  %-6s (has default route, metric=%d)\n",
+                //        i, routes[i].name, routes[i].metric);
             }
         }
 
@@ -284,11 +358,15 @@ int main(int argc, char *argv[])
         gwaddr.s_addr = routes[best].gateway;
         if (n > 1)
         {
-            printf("[*] Selected: %s (lowest metric)\n", routes[best].name);
-            printf("[*] Override with: sudo arpwatchdog -i your-interface\n");
+            log_info("[*] Selected: %s (lowest metric)", routes[best].name);
+            // printf("[*] Selected: %s (lowest metric)\n", routes[best].name);
+            log_info("[*] Override with: sudo arpwatchdog -i your-interface");
+            // printf("[*] Override with: sudo arpwatchdog -i your-interface\n");
         }
-        printf("[*] Starting ARP monitoring on %s...\n", routes[best].name);
-        printf("[*] Gateway IP: %s\n", inet_ntoa(gwaddr));
+        log_info("[*] Starting ARP monitoring on %s...", routes[best].name);
+        // printf("[*] Starting ARP monitoring on %s...\n", routes[best].name);
+        log_info("[*] Gateway IP: %s", inet_ntoa(gwaddr));
+        // printf("[*] Gateway IP: %s\n", inet_ntoa(gwaddr));
         arp_cache_init(&g_cache);
         sniff_arp((char *)routes[best].name);
     }
@@ -313,9 +391,9 @@ int main(int argc, char *argv[])
     {
         if (argc != 3)
         {
+            printf("Usage: %s -i <interface> [You can look for the available interfaces using -l or --lookup]\n", argv[0]);
             PRINT_R("***Network Interfaces***");
             interfaces_lookup();
-            printf("Usage: %s -i <interface> [You can look for the available interfaces using -l or --lookup]\n", argv[0]);
             exit(1);
         }
         // Initialize subsystems
@@ -327,6 +405,5 @@ int main(int argc, char *argv[])
         print_help((char *)argv[0]);
     }
 
-    // ... rest of main logic
     return 0;
 }

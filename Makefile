@@ -1,6 +1,8 @@
+VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
 # Compiler and flags
 CC = gcc
-CFLAGS = -Wall -Wextra -Iinclude -g
+CFLAGS = -Wall -Wextra -Iinclude -g -DARPWATCHDOG_VERSION=\"$(VERSION)\"
 LDFLAGS = -lpcap
 
 # Find OS
@@ -51,6 +53,9 @@ install: $(TARGET)
 	systemctl daemon-reload
 	systemctl enable --now arpwatchdog.service
 	systemctl start arpwatchdog.service
+# 	sudo mkdir -p /var/log/arpwatchdog
+# 	sudo chown root:root /var/log/arpwatchdog
+# 	sudo chmod 750 /var/log/arpwatchdog
 
 # Uninstall
 uninstall:

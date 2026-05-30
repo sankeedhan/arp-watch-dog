@@ -56,7 +56,7 @@ Group=root
 # ── IMPORTANT: Set your network interface here ───────────────────────────────
 # Change default to your actual interface (wlan0, enp0s3, wlp2s0, etc.)
 # Find your interface: arpwatchdog -l
-# Find your interface: sudo arpwatchdog -i your-interface
+# Change your default interface: ExecStart=/usr/local/bin/arpwatchdog -i your-interface
 # ─────────────────────────────────────────────────────────────────────────────
 WorkingDirectory=/usr/local/bin
 ExecStart=/usr/local/bin/arpwatchdog
